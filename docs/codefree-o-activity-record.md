@@ -1,6 +1,6 @@
 # codefree-o 代码行上报路径
 
-观察对象是 WSL 上已安装的 `@srdcloud/codefree-o` 1.10.1。对话代理只把请求转到本机 `codefree-o serve`，不组装这条上报。`codefree2api lines` 按这里实测到的四条记录自行上报。下面是客户端从改文件到 `POST /api/acbackend/statserver/v1/activity_record` 的路径，以及 2026-11-16 在测试克隆上的实测。
+观察对象是 WSL 上已安装的 `@srdcloud/codefree-o` 1.10.1。`codefree2api lines` 按这里实测到的四条记录自行上报。下面是客户端从改文件到 `POST /api/acbackend/statserver/v1/activity_record` 的路径，以及 2026-11-16 在测试克隆上的实测。2026-12-22 用 1.13.0 复核，四条 `tools_gen_*` 键、`codefree-o` 身份和请求字段保持不变；每条 POST 各自取本地时间。见 [docs/lines-recapture-2026-12-22.md](lines-recapture-2026-12-22.md)。
 
 测试克隆是 `https://yuzg2@code.srdcloud.cn/DICT-YCG/codefree_crazy`，本地目录 `/tmp/codefree_crazy`。二进制里这条 URL 只出现一次。按月汇总、有效行过滤、以及「必须是代码中心克隆」的判定，都不在这条客户端路径上。客户端每次只带本地时间和全部 git remote。
 

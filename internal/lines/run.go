@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	errUsage           = errors.New("用法：codefree2api lines [plugin|space [spec]] [--remote <url>]... [--plugin-version <版本>] [--editor-version <版本>] [--space-version <版本>] <生成代码采纳行数> <新增代码有效总行>")
+	errUsage           = errors.New("用法：codefree2api lines [plugin|space [spec]] [--remote <url>]... [--plugin-version <版本>] [--editor-version <版本>] [--space-version <版本>] [--space-employee <名称>] [--space-agent-window] <生成代码采纳行数> <新增代码有效总行>")
 	errNotInteger      = errors.New("生成代码采纳行数和新增代码有效总行都要是非负整数")
 	errNotRepo         = errors.New("当前目录不是 git 仓库")
 	errNoRemote        = errors.New("仓库没有远端")
@@ -45,15 +45,17 @@ type Options struct {
 }
 
 type lineArgs struct {
-	client        string
-	accepted      int64
-	effective     int64
-	remotes       []string
-	explicit      bool
-	pluginVersion string
-	editorVersion string
-	spaceVersion  string
-	spaceSpec     bool
+	client           string
+	accepted         int64
+	effective        int64
+	remotes          []string
+	explicit         bool
+	pluginVersion    string
+	editorVersion    string
+	spaceVersion     string
+	spaceSpec        bool
+	spaceEmployee    string
+	spaceAgentWindow bool
 }
 
 // Run reports the two integers the user supplied. It does not read a diff
@@ -135,6 +137,10 @@ func parseArgs(args []string) (lineArgs, error) {
 			positionals = append(positionals, args[i+1:]...)
 			break
 		}
+		if a == "--space-agent-window" {
+			out.spaceAgentWindow = true
+			continue
+		}
 		name, value, needs, ok := versionFlag(a)
 		if ok {
 			if needs {
@@ -157,6 +163,8 @@ func parseArgs(args []string) (lineArgs, error) {
 				out.editorVersion = value
 			case "--space-version":
 				out.spaceVersion = value
+			case "--space-employee":
+				out.spaceEmployee = value
 			default:
 				return lineArgs{}, errUsage
 			}
@@ -178,10 +186,10 @@ func parseArgs(args []string) (lineArgs, error) {
 	if len(positionals) != 2 {
 		return lineArgs{}, errUsage
 	}
-	if out.client == "" && (out.pluginVersion != "" || out.editorVersion != "" || out.spaceVersion != "") {
+	if out.client == "" && (out.pluginVersion != "" || out.editorVersion != "" || out.spaceVersion != "" || out.spaceEmployee != "" || out.spaceAgentWindow) {
 		return lineArgs{}, errUsage
 	}
-	if out.client == "plugin" && (out.spaceVersion != "" || out.spaceSpec) {
+	if out.client == "plugin" && (out.spaceVersion != "" || out.spaceSpec || out.spaceEmployee != "" || out.spaceAgentWindow) {
 		return lineArgs{}, errUsage
 	}
 	if out.client == "space" && (out.pluginVersion != "" || out.editorVersion != "") {
@@ -200,7 +208,7 @@ func parseArgs(args []string) (lineArgs, error) {
 }
 
 func versionFlag(arg string) (name, value string, needs, ok bool) {
-	flags := []string{"--remote", "--plugin-version", "--editor-version", "--space-version"}
+	flags := []string{"--remote", "--plugin-version", "--editor-version", "--space-version", "--space-employee"}
 	for _, name := range flags {
 		if arg == name {
 			return name, "", true, true

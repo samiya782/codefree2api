@@ -4,11 +4,12 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"time"
 
 	"codefree2api/internal/srd"
 )
 
-const defaultSpaceVersion = "1.5.1"
+const defaultSpaceVersion = "1.6.0"
 
 func runSpace(ctx context.Context, parsed lineArgs, opt Options) error {
 	if parsed.accepted == 0 {
@@ -32,26 +33,32 @@ func runSpace(ctx context.Context, parsed lineArgs, opt Options) error {
 	if version == "" {
 		version = lookupSpaceVersion(ctx, caller)
 	}
-	projectID, projectName := lookupProject(ctx, caller, urls, version)
+	projectID, projectName := lookupProject(ctx, caller, urls, "codefree-ide", version)
 	userID := mustUserID(sess.UserID)
 	if userID == 0 && sess.UserID != "0" {
 		return srd.ErrLogin
 	}
-	stamp := formatTime(opt.Now())
 	appName := "codefree-ide"
 	service := "ide_agent"
 	subKey := "Craft"
 	prefix := "ide_agent_"
+	if parsed.spaceEmployee != "" {
+		service = "ide-digital-employee"
+		subKey = parsed.spaceEmployee
+		prefix = "agent_"
+	}
 	if parsed.spaceSpec {
 		appName = "codefree-ide-spec"
-		service = "ide-digital-employee"
-		subKey = "Unknown"
-		prefix = "agent_"
+	}
+	if parsed.spaceAgentWindow {
+		appName = "codefree-ide-agent-window"
 	}
 	reqID, err := newNonce()
 	if err != nil {
 		return errReport
 	}
+	planned := formatTime(opt.Now())
+	acceptedAt := formatTime(opt.Now().Add(time.Millisecond))
 	records := []struct {
 		key   string
 		count int64
@@ -62,7 +69,11 @@ func runSpace(ctx context.Context, parsed lineArgs, opt Options) error {
 		{key: prefix + "accepted_code_line", count: parsed.accepted, req: true},
 		{key: prefix + "accepted_code_count", count: 1},
 	}
-	for _, item := range records {
+	for i, item := range records {
+		stamp := planned
+		if i >= 2 {
+			stamp = acceptedAt
+		}
 		body := map[string]any{
 			"userid":    userID,
 			"projectId": projectID,
@@ -90,7 +101,7 @@ func runSpace(ctx context.Context, parsed lineArgs, opt Options) error {
 			return errReport
 		}
 		header := make(http.Header)
-		header.Set("Content-Type", "text/plain;charset=UTF-8")
+		header.Set("Content-Type", "application/json")
 		status, raw, err := caller.Do(ctx, srd.Call{
 			Method:    http.MethodPost,
 			Path:      recordPath,
@@ -122,10 +133,10 @@ func lookupSpaceVersion(ctx context.Context, caller *srd.Caller) string {
 	return defaultSpaceVersion
 }
 
-func lookupProject(ctx context.Context, caller *srd.Caller, urls []string, version string) (int64, string) {
+func lookupProject(ctx context.Context, caller *srd.Caller, urls []string, clientType, version string) (int64, string) {
 	payload, err := srd.Marshal(map[string]any{
 		"gitUrls":    urls,
-		"clientType": "codefree-ide",
+		"clientType": clientType,
 		"version":    version,
 	})
 	if err != nil {

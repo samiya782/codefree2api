@@ -114,7 +114,7 @@ GOOS=windows GOARCH=amd64 go build -o codefree2api.exe ./cmd/codefree2api
 | `-client` | `codefree-o` | `codefree-o`、`plugin` 或 `space`。一次进程只使用一个，启动后不能换 |
 | `-plugin-version` | 登录后查询 | 插件版本。写了就不再查询 |
 | `-editor-version` | `code --version` | 插件请求里的编辑器版本。WSL 里的 `code` 可能去安装 Linux 上的 VS Code Server，这时直接写出 Windows 上的版本 |
-| `-space-version` | `1.5.1`，登录后可改为最新 | CodeFree Space 版本。写了就不再查询 |
+| `-space-version` | `1.6.0`，登录后可改为最新 | CodeFree Space 版本。写了就不再查询 |
 
 `login --client plugin|space` 打开该客户端的研发云登录页，把得到的身份留给以后的命令。插件和 CodeFree Space 在没有这份身份时，会读取本机该客户端已经登录且尚未过期的身份。WSL 里可以读到 Windows 上已经登录的 CodeFree Space。WSL 打不开窗口时，标准错误仍会打印 `登录页：` 和完整地址。codefree-o 仍用它自己的登录，不走这个命令。
 
@@ -229,7 +229,7 @@ OpenAI 兼容客户端把 `base_url` 设为 `http://127.0.0.1:8000/v1`，`api_ke
 
 ## codefree-o 代码行上报
 
-`codefree-o` 1.10.1 如何把增改行数发到研发云 `activity_record`，见 [docs/codefree-o-activity-record.md](docs/codefree-o-activity-record.md)。对话代理不组装这条上报。其他 harness 改完代码后执行：
+`codefree-o` 1.13.0 如何把增改行数发到研发云 `activity_record`，见 [docs/codefree-o-activity-record.md](docs/codefree-o-activity-record.md)。对话代理不组装这条上报。其他 harness 改完代码后执行：
 
 ```bash
 codefree2api lines 8 3
@@ -237,9 +237,11 @@ codefree2api lines --remote https://example.srdcloud.cn/group/repo 8 3
 codefree2api lines plugin 8 3
 codefree2api lines space --remote https://example.srdcloud.cn/group/repo 8 3
 codefree2api lines space spec 8 3
+codefree2api lines space --space-agent-window 8 3
+codefree2api lines space spec --space-employee writer 8 3
 ```
 
-2026-11-16 的插件与 CodeFree Space 实测见 [docs/plugin-and-space-live.md](docs/plugin-and-space-live.md)。两个整数都由用户填写，命令不读取 diff。不写 `plugin` 或 `space` 时，上报走 codefree-o。`lines plugin` 是插件行数，`lines space` 是 CodeFree Space 行数，`lines space spec` 是 CodeFree Space spec 行数。不写 `--remote` 时，要在被记入的仓库目录里执行，上报使用这个仓库的全部远端。`--remote` 可重复，写出之后上报只带这些地址，这时可以在别的目录执行。生成代码采纳行数为 0 时不上报，也不登录。插件可以写 `--plugin-version` 和 `--editor-version`。CodeFree Space 可以写 `--space-version`。需要身份时，先用 `codefree2api login` 留下的身份，再看该客户端已经写下的登录，都没有才打开登录页。命令不设置 `SRDCLOUD_*`；codefree-o 这一路在环境里已经有完整的这一组变量时，使用那一份登录。词表和取舍见 [GLOSSARY.md](GLOSSARY.md) 与 [docs/adr/](docs/adr/)。
+2026-11-16 的插件与 CodeFree Space 实测见 [docs/plugin-and-space-live.md](docs/plugin-and-space-live.md)，2026-12-22 的复核见 [docs/lines-recapture-2026-12-22.md](docs/lines-recapture-2026-12-22.md)。两个整数都由用户填写，命令不读取 diff。不写 `plugin` 或 `space` 时，上报走 codefree-o。`lines plugin` 是插件行数，`lines space` 是 CodeFree Space 主窗口行数，`lines space spec` 是 CodeFree Space spec 行数，`--space-agent-window` 用于 Agent 窗口，`--space-employee` 用于数字员工（名称写入 `subKey`）。不写 `--remote` 时，要在被记入的仓库目录里执行，上报使用这个仓库的全部远端。`--remote` 可重复，写出之后上报只带这些地址，这时可以在别的目录执行。生成代码采纳行数为 0 时不上报，也不登录。插件可以写 `--plugin-version` 和 `--editor-version`。CodeFree Space 可以写 `--space-version`。需要身份时，先用 `codefree2api login` 留下的身份，再看该客户端已经写下的登录，都没有才打开登录页。命令不设置 `SRDCLOUD_*`；codefree-o 这一路在环境里已经有完整的这一组变量时，使用那一份登录。词表和取舍见 [GLOSSARY.md](GLOSSARY.md) 与 [docs/adr/](docs/adr/)。
 
 ## 开发
 

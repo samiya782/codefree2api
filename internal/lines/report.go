@@ -52,11 +52,16 @@ func (l *login) report(ctx context.Context, accepted int64, gitURLs []string) er
 	if err != nil {
 		return errNoLogin
 	}
-	stamp := formatTime(l.now())
-	for _, item := range activityKeys {
+	planned := formatTime(l.now())
+	acceptedAt := formatTime(l.now().Add(time.Millisecond))
+	for i, item := range activityKeys {
 		count := int64(1)
 		if item.lines {
 			count = accepted
+		}
+		stamp := planned
+		if i >= 2 {
+			stamp = acceptedAt
 		}
 		body := recordBody{
 			UserID:  userID,

@@ -27,8 +27,13 @@ func TestPluginReport(t *testing.T) {
 				t.Fatal("detail")
 			}
 			_, _ = io.WriteString(w, `{"data":{"latestVersion":"9.8.7"}}`)
+		case "/api/acbackend/usermanager/v1/users/project":
+			if r.Header.Get("projectId") != "0" || jsonString(t, body, "clientType") != "vscode" || jsonString(t, body, "version") != "9.8.7" {
+				t.Fatal("project")
+			}
+			_, _ = io.WriteString(w, `{"project":{"id":12,"name":"Demo"}}`)
 		case recordPath:
-			if r.Header.Get("projectId") != "0" || r.Header.Get("userId") != "7" || r.Header.Get("gitUrls") != remote {
+			if r.Header.Get("projectId") != "12" || r.Header.Get("userId") != "7" || r.Header.Get("gitUrls") != remote {
 				t.Fatal("headers")
 			}
 			raw = append([]byte(nil), body...)
@@ -50,11 +55,15 @@ func TestPluginReport(t *testing.T) {
 	if out.String() != "生成代码采纳行数 8\n新增代码有效总行 3\n" {
 		t.Fatal("stdout")
 	}
-	assertPluginBody(t, raw, "1.99.0", "9.8.7", remote)
+	assertPluginBody(t, raw, "1.99.0", "9.8.7", 12, remote)
 }
 
 func TestPluginVersionFlagSkipsLookup(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/acbackend/usermanager/v1/users/project" {
+			_, _ = io.WriteString(w, `{"project":{"id":12,"name":"Demo"}}`)
+			return
+		}
 		if r.URL.Path != recordPath {
 			t.Fatal("lookup")
 		}
@@ -71,6 +80,10 @@ func TestPluginVersionFlagSkipsLookup(t *testing.T) {
 func TestPluginRejectsMissingResult(t *testing.T) {
 	for _, body := range []string{`{"code":0}`, `{}`, `{"optResult":1}`} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/acbackend/usermanager/v1/users/project" {
+				_, _ = io.WriteString(w, `{"project":{"id":12,"name":"Demo"}}`)
+				return
+			}
 			if r.URL.Path != recordPath {
 				t.Fatal("lookup")
 			}
@@ -159,7 +172,7 @@ func pluginOpt(t *testing.T, srv *httptest.Server) (Options, *strings.Builder) {
 	}, &out
 }
 
-func assertPluginBody(t *testing.T, raw []byte, editor, pluginVersion, remote string) {
+func assertPluginBody(t *testing.T, raw []byte, editor, pluginVersion string, projectID int64, remote string) {
 	t.Helper()
 	if !strings.Contains(string(raw), `"userId":7`) || strings.Contains(string(raw), `"userId":"7"`) {
 		t.Fatal("userId")
@@ -187,12 +200,16 @@ func assertPluginBody(t *testing.T, raw []byte, editor, pluginVersion, remote st
 				Count int64 `json:"count"`
 			} `json:"value"`
 		} `json:"activities"`
+		ReqID string `json:"reqId"`
 	}
 	if err := json.Unmarshal(raw, &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.UserID != 7 || body.ProjectID != 0 || body.App != "aicode" || body.Service != "agent" || body.Time != "2026-1-2 05:3:4.008" {
+	if body.UserID != 7 || body.ProjectID != projectID || body.App != "aicode" || body.Service != "agent" || body.Time != "2026-1-2 05:3:4.008" {
 		t.Fatal("record")
+	}
+	if body.ReqID == "" {
+		t.Fatal("reqId")
 	}
 	if body.Client.Type != "vscode" || body.Client.Version != editor || body.Client.PluginVersion != pluginVersion || body.Client.GitURL != remote || len(body.Client.GitURLs) != 1 || body.Client.GitURLs[0] != remote {
 		t.Fatal("client")

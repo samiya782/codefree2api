@@ -45,6 +45,7 @@ func TestRunRejectsIncompleteNumbers(t *testing.T) {
 
 func TestRunReportsFourActivities(t *testing.T) {
 	var got []string
+	var times []string
 	var refreshed bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -77,6 +78,7 @@ func TestRunReportsFourActivities(t *testing.T) {
 				t.Fatalf("git urls %#v", parsed.Client.GitURLs)
 			}
 			got = append(got, parsed.Activities[0].Key+":"+strconv.FormatInt(parsed.Activities[0].Value.Count, 10))
+			times = append(times, parsed.Time)
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, "{\"optResult\":0}\n")
 		default:
@@ -116,6 +118,9 @@ func TestRunReportsFourActivities(t *testing.T) {
 	}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("activities %v", got)
+	}
+	if len(times) != 4 || times[0] != times[1] || times[2] != times[3] || times[1] >= times[2] {
+		t.Fatalf("times %v", times)
 	}
 	if out.String() != "生成代码采纳行数 8\n新增代码有效总行 3\n" {
 		t.Fatalf("stdout %q", out.String())

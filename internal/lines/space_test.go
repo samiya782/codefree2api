@@ -34,7 +34,7 @@ func TestSpaceReport(t *testing.T) {
 			projectBody = string(body)
 			_, _ = io.WriteString(w, `{"project":{"id":12,"name":"Demo"}}`)
 		case recordPath:
-			if r.Header.Get("Content-Type") != "text/plain;charset=UTF-8" {
+			if r.Header.Get("Content-Type") != "application/json" {
 				t.Fatal("content type")
 			}
 			dec := json.NewDecoder(strings.NewReader(string(body)))
@@ -89,7 +89,7 @@ func TestSpaceSpecReport(t *testing.T) {
 			projectBody = string(body)
 			_, _ = io.WriteString(w, `{"project":{"id":12,"name":"Demo"}}`)
 		case recordPath:
-			if r.Header.Get("Content-Type") != "text/plain;charset=UTF-8" {
+			if r.Header.Get("Content-Type") != "application/json" {
 				t.Fatal("content type")
 			}
 			dec := json.NewDecoder(strings.NewReader(string(body)))
@@ -114,7 +114,73 @@ func TestSpaceSpecReport(t *testing.T) {
 	if !strings.Contains(projectBody, `"clientType":"codefree-ide"`) {
 		t.Fatal("project")
 	}
-	assertSpaceRecords(t, records, "codefree-ide-spec", "ide-digital-employee", "Unknown", "9.9.9", 12, "Demo", remote)
+	assertSpaceRecords(t, records, "codefree-ide-spec", "ide_agent", "Craft", "9.9.9", 12, "Demo", remote)
+}
+
+func TestSpaceDigitalEmployeeReport(t *testing.T) {
+	const remote = "https://example.test/repo"
+	var records []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		switch r.URL.Path {
+		case "/api/acbackend/ideservice/v1/ide-releases":
+			_, _ = io.WriteString(w, `[{"version":"9.9.9"}]`)
+		case "/api/acbackend/usermanager/v1/users/project":
+			_, _ = io.WriteString(w, `{"project":{"id":12,"name":"Demo"}}`)
+		case recordPath:
+			dec := json.NewDecoder(strings.NewReader(string(body)))
+			dec.UseNumber()
+			var rec map[string]any
+			if err := dec.Decode(&rec); err != nil {
+				t.Fatal(err)
+			}
+			records = append(records, rec)
+			_, _ = io.WriteString(w, `{"optResult":0}`)
+		default:
+			t.Fatal("path")
+		}
+	}))
+	defer srv.Close()
+
+	opt, out := pluginOpt(t, srv)
+	err := Run(context.Background(), []string{"space", "spec", "--space-employee", "writer", "--remote", remote, "8", "3"}, opt)
+	if err != nil || out.String() != "生成代码采纳行数 8\n新增代码有效总行 3\n" {
+		t.Fatal(err)
+	}
+	assertSpaceRecords(t, records, "codefree-ide-spec", "ide-digital-employee", "writer", "9.9.9", 12, "Demo", remote)
+}
+
+func TestSpaceAgentWindowReport(t *testing.T) {
+	const remote = "https://example.test/repo"
+	var records []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		switch r.URL.Path {
+		case "/api/acbackend/ideservice/v1/ide-releases":
+			_, _ = io.WriteString(w, `[{"version":"9.9.9"}]`)
+		case "/api/acbackend/usermanager/v1/users/project":
+			_, _ = io.WriteString(w, `{"project":{"id":12,"name":"Demo"}}`)
+		case recordPath:
+			dec := json.NewDecoder(strings.NewReader(string(body)))
+			dec.UseNumber()
+			var rec map[string]any
+			if err := dec.Decode(&rec); err != nil {
+				t.Fatal(err)
+			}
+			records = append(records, rec)
+			_, _ = io.WriteString(w, `{"optResult":0}`)
+		default:
+			t.Fatal("path")
+		}
+	}))
+	defer srv.Close()
+
+	opt, out := pluginOpt(t, srv)
+	err := Run(context.Background(), []string{"space", "--space-agent-window", "--remote", remote, "8", "3"}, opt)
+	if err != nil || out.String() != "生成代码采纳行数 8\n新增代码有效总行 3\n" {
+		t.Fatal(err)
+	}
+	assertSpaceRecords(t, records, "codefree-ide-agent-window", "ide_agent", "Craft", "9.9.9", 12, "Demo", remote)
 }
 
 func TestSpaceVersionFlagSkipsLookup(t *testing.T) {
@@ -169,7 +235,7 @@ func TestSpaceReleaseFailureUsesDefault(t *testing.T) {
 					Version string `json:"version"`
 				} `json:"client"`
 			}
-			if json.Unmarshal(body, &rec) != nil || rec.Client.Version != "1.5.1" {
+			if json.Unmarshal(body, &rec) != nil || rec.Client.Version != "1.6.0" {
 				t.Fatal("version")
 			}
 			_, _ = io.WriteString(w, `{"code":0}`)
@@ -179,7 +245,7 @@ func TestSpaceReleaseFailureUsesDefault(t *testing.T) {
 	}))
 	defer srv.Close()
 	opt, _ := pluginOpt(t, srv)
-	if err := Run(context.Background(), []string{"space", "--remote", "https://example.test/repo", "8", "3"}, opt); err != nil || version != "1.5.1" {
+	if err := Run(context.Background(), []string{"space", "--remote", "https://example.test/repo", "8", "3"}, opt); err != nil || version != "1.6.0" {
 		t.Fatal(err)
 	}
 }
@@ -298,7 +364,7 @@ func assertSpaceRecords(t *testing.T, records []map[string]any, app, service, su
 		"ide_agent_accepted_code_line",
 		"ide_agent_accepted_code_count",
 	}
-	if app == "codefree-ide-spec" {
+	if service == "ide-digital-employee" {
 		keys = []string{
 			"agent_gen_code_line",
 			"agent_gen_code_count",
@@ -328,7 +394,11 @@ func assertSpaceRecords(t *testing.T, records []map[string]any, app, service, su
 		if num, _ := rec["projectId"].(json.Number); num.String() != json.Number(intString(projectID)).String() && num.String() != intString(projectID) {
 			t.Fatal("projectId")
 		}
-		if rec["app"] != app || rec["service"] != service || rec["time"] != "2026-01-02 05:03:04.008" {
+		wantTime := "2026-01-02 05:03:04.008"
+		if i >= 2 {
+			wantTime = "2026-01-02 05:03:04.009"
+		}
+		if rec["app"] != app || rec["service"] != service || rec["time"] != wantTime {
 			t.Fatal("record")
 		}
 		client, _ := rec["client"].(map[string]any)

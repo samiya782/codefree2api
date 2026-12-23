@@ -1,5 +1,7 @@
 # 插件和 CodeFree Space 的实测
 
+2026-12-22 对插件 3.4.1 和 CodeFree Space 1.6.0 的复核见 [lines-recapture-2026-12-22.md](lines-recapture-2026-12-22.md)。
+
 2026-11-16 在 WSL 上用本仓库编译的 `codefree2api` 做了行数上报和本地代理。远端是测试仓库 `https://yuzg2@code.srdcloud.cn/DICT-YCG/codefree_crazy`。本地克隆当时不在，上报用 `--remote` 写出这条地址。令牌、登录页地址和签名不写入本文。
 
 `go test ./...` 在这次实测之后通过。

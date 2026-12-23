@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"time"
 
 	"codefree2api/internal/srd"
@@ -40,9 +41,20 @@ func runPlugin(ctx context.Context, parsed lineArgs, opt Options) error {
 			return err
 		}
 	}
+	projectID, _ := lookupProject(ctx, caller, urls, "vscode", pluginVersion)
+	projectName := ""
+	if !parsed.explicit {
+		if base := filepath.Base(dir); base != "." && base != string(filepath.Separator) {
+			projectName = base
+		}
+	}
+	reqID, err := newNonce()
+	if err != nil {
+		return errReport
+	}
 	body := pluginBody{
 		UserID:    mustUserID(sess.UserID),
-		ProjectID: 0,
+		ProjectID: projectID,
 		App:       "aicode",
 		Service:   "agent",
 		Time:      formatPluginTime(opt.Now()),
@@ -52,12 +64,13 @@ func runPlugin(ctx context.Context, parsed lineArgs, opt Options) error {
 			PluginVersion: pluginVersion,
 			GitURL:        gitURL,
 			GitURLs:       urls,
-			ProjectName:   "",
+			ProjectName:   projectName,
 		},
 		Activities: []pluginActivity{
 			{Key: "agent_accepted_code_line", SubKey: "agent", Value: activityValue{Count: parsed.accepted}},
 			{Key: "agent_accepted_code_count", SubKey: "agent", Value: activityValue{Count: 1}},
 		},
+		ReqID: reqID,
 	}
 	if body.UserID == 0 && sess.UserID != "0" {
 		return srd.ErrLogin
@@ -70,7 +83,7 @@ func runPlugin(ctx context.Context, parsed lineArgs, opt Options) error {
 		Method:    http.MethodPost,
 		Path:      recordPath,
 		Body:      payload,
-		ProjectID: "0",
+		ProjectID: fmtProject(projectID),
 		GitURLs:   urls,
 	})
 	if err != nil || !pluginOK(status, raw) {
@@ -87,6 +100,7 @@ type pluginBody struct {
 	Time       string           `json:"time"`
 	Client     pluginClient     `json:"client"`
 	Activities []pluginActivity `json:"activities"`
+	ReqID      string           `json:"reqId,omitempty"`
 }
 
 type pluginClient struct {

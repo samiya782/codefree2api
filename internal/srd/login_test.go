@@ -58,6 +58,9 @@ func TestLoginExchange(t *testing.T) {
 			if err != nil {
 				t.Fatal("authorize url")
 			}
+			if strings.Contains(page.Query().Get("state"), "+") {
+				t.Fatal("state plus")
+			}
 			state, err := base64.StdEncoding.DecodeString(page.Query().Get("state"))
 			if err != nil {
 				t.Fatal("state")

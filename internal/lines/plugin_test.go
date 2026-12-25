@@ -165,10 +165,12 @@ func pluginOpt(t *testing.T, srv *httptest.Server) (Options, *strings.Builder) {
 		Stderr:  io.Discard,
 		Env:     []string{},
 		Client:  srv.Client(),
-		Now:     func() time.Time { return time.Date(2026, 1, 2, 5, 3, 4, 8_000_000, time.Local) },
+		Now:     func() time.Time { return time.Date(2026, 1, 2, 5, 3, 4, 8_000_000, activityZone) },
 		Session: &srd.Session{UserID: "7", SessionID: "sess", CFToken: "cft"},
 		Open:    func(string) error { t.Fatal("login"); return nil },
 		BaseURL: srv.URL,
+		// Keep the existing tests on the version endpoint fallback.
+		ExtensionDirs: []string{},
 	}, &out
 }
 

@@ -23,6 +23,11 @@ func runSpace(ctx context.Context, parsed lineArgs, opt Options) error {
 	if err != nil {
 		return err
 	}
+	urls = normalizeRemotes(urls, spaceGitURL)
+	gitURL = spaceGitURL(gitURL)
+	if gitURL == "" {
+		gitURL = urls[0]
+	}
 	app := clientApp(srd.KindSpace, opt.BaseURL)
 	sess, err := ensureSession(ctx, opt, app)
 	if err != nil {

@@ -101,7 +101,7 @@ func TestRunReportsFourActivities(t *testing.T) {
 		Stdout:  &out,
 		Env:     []string{"OPENCODE_TEST_HOME=" + home},
 		Client:  srv.Client(),
-		Now:     func() time.Time { return time.Date(2026, 11, 16, 5, 8, 16, 822000000, time.Local) },
+		Now:     func() time.Time { return time.Date(2026, 11, 16, 5, 8, 16, 822000000, activityZone) },
 		Version: "1.10.1",
 	})
 	if err != nil {

@@ -158,8 +158,13 @@ func (l *login) accessToken() string {
 	return envGet(l.env, "SRDCLOUD_CF_ACCESS_TOKEN")
 }
 
+// activityZone is the clock used by SRDCloud's daily statistics. The Windows
+// CodeFree clients report in their local (China) time; WSL may be set to a
+// different timezone, so format the report time at the platform's day.
+var activityZone = time.FixedZone("CST", 8*60*60)
+
 func formatTime(t time.Time) string {
-	t = t.In(time.Local)
+	t = t.In(activityZone)
 	return t.Format("2006-01-02 15:04:05.") + fmt.Sprintf("%03d", t.Nanosecond()/1e6)
 }
 

@@ -88,16 +88,35 @@ func Login(ctx context.Context, opt LoginOptions) (*Session, error) {
 	if err != nil {
 		return nil, ErrLogin
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
+	// The server mis-decodes a standard base64 state containing '+'. Keep
+	// trying a port/nonce whose state uses only the safe base64 characters.
+	var (
+		ln    net.Listener
+		nonce string
+		state string
+	)
+	for attempt := 0; attempt < 64; attempt++ {
+		ln, err = net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return nil, ErrLogin
+		}
+		nonce, err = pkceVerifier(32)
+		if err != nil {
+			ln.Close()
+			return nil, ErrLogin
+		}
+		callback := fmt.Sprintf("http://%s/did-authenticate?nonce=%s&from=%s", ln.Addr().String(), url.QueryEscape(nonce), url.QueryEscape(fromValue(opt.App.Kind)))
+		state = base64.StdEncoding.EncodeToString([]byte(callback))
+		if !strings.Contains(state, "+") {
+			break
+		}
+		ln.Close()
+		ln = nil
+	}
+	if ln == nil {
 		return nil, ErrLogin
 	}
 	defer ln.Close()
-	nonce, err := pkceVerifier(32)
-	if err != nil {
-		return nil, ErrLogin
-	}
-	callback := fmt.Sprintf("http://%s/did-authenticate?nonce=%s&from=%s", ln.Addr().String(), url.QueryEscape(nonce), url.QueryEscape(fromValue(opt.App.Kind)))
 	codeCh := make(chan string, 1)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/did-authenticate", func(w http.ResponseWriter, r *http.Request) {
@@ -125,7 +144,7 @@ func Login(ctx context.Context, opt LoginOptions) (*Session, error) {
 		_ = srv.Shutdown(shut)
 	}()
 
-	authURL := authorizeURL(opt.App, callback, verifier)
+	authURL := authorizeURL(opt.App, state, verifier)
 	if err := opt.Open(authURL); err != nil {
 		fmt.Fprintf(opt.Stderr, "登录页：%s\n", authURL)
 	}
@@ -145,12 +164,12 @@ func fromValue(kind Kind) string {
 	return "ide"
 }
 
-func authorizeURL(app App, callback, verifier string) string {
+func authorizeURL(app App, state, verifier string) string {
 	q := url.Values{}
 	q.Set("response_type", "code")
 	q.Set("client_id", app.ClientID)
 	q.Set("redirect_uri", strings.TrimRight(app.Host, "/")+redirectPath)
-	q.Set("state", base64.StdEncoding.EncodeToString([]byte(callback)))
+	q.Set("state", state)
 	q.Set("code_challenge", challenge(verifier))
 	q.Set("code_challenge_method", "S256")
 	return strings.TrimRight(app.Host, "/") + authorizePath + "?" + q.Encode()

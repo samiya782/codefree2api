@@ -112,7 +112,7 @@ GOOS=windows GOARCH=amd64 go build -o codefree2api.exe ./cmd/codefree2api
 | `-password` | 空 | 设置后除 `/health` 外要求 Bearer 或 `x-api-key` |
 | `-bin` | `codefree-o` | 命令名或绝对路径。Windows 上可以指向 `codefree-o.cmd` 或 `codefree-o.exe` |
 | `-client` | `codefree-o` | `codefree-o`、`plugin` 或 `space`。一次进程只使用一个，启动后不能换 |
-| `-plugin-version` | 登录后查询 | 插件版本。写了就不再查询 |
+| `-plugin-version` | 本机已装插件，找不到再查询 | 插件版本。写了就不再查询 |
 | `-editor-version` | `code --version` | 插件请求里的编辑器版本。WSL 里的 `code` 可能去安装 Linux 上的 VS Code Server，这时直接写出 Windows 上的版本 |
 | `-space-version` | `1.6.0`，登录后可改为最新 | CodeFree Space 版本。写了就不再查询 |
 
@@ -241,7 +241,7 @@ codefree2api lines space --space-agent-window 8 3
 codefree2api lines space spec --space-employee writer 8 3
 ```
 
-2026-11-16 的插件与 CodeFree Space 实测见 [docs/plugin-and-space-live.md](docs/plugin-and-space-live.md)，2026-12-22 的复核见 [docs/lines-recapture-2026-12-22.md](docs/lines-recapture-2026-12-22.md)。两个整数都由用户填写，命令不读取 diff。不写 `plugin` 或 `space` 时，上报走 codefree-o。`lines plugin` 是插件行数，`lines space` 是 CodeFree Space 主窗口行数，`lines space spec` 是 CodeFree Space spec 行数，`--space-agent-window` 用于 Agent 窗口，`--space-employee` 用于数字员工（名称写入 `subKey`）。不写 `--remote` 时，要在被记入的仓库目录里执行，上报使用这个仓库的全部远端。`--remote` 可重复，写出之后上报只带这些地址，这时可以在别的目录执行。生成代码采纳行数为 0 时不上报，也不登录。插件可以写 `--plugin-version` 和 `--editor-version`。CodeFree Space 可以写 `--space-version`。需要身份时，先用 `codefree2api login` 留下的身份，再看该客户端已经写下的登录，都没有才打开登录页。命令不设置 `SRDCLOUD_*`；codefree-o 这一路在环境里已经有完整的这一组变量时，使用那一份登录。词表和取舍见 [GLOSSARY.md](GLOSSARY.md) 与 [docs/adr/](docs/adr/)。
+2026-11-16 的插件与 CodeFree Space 实测见 [docs/plugin-and-space-live.md](docs/plugin-and-space-live.md)，2026-12-22 的复核见 [docs/lines-recapture-2026-12-22.md](docs/lines-recapture-2026-12-22.md)。两个整数都由用户填写，命令不读取 diff。不写 `plugin` 或 `space` 时，上报走 codefree-o。`lines plugin` 是插件行数，`lines space` 是 CodeFree Space 主窗口行数，`lines space spec` 是 CodeFree Space spec 行数，`--space-agent-window` 用于 Agent 窗口，`--space-employee` 用于数字员工（名称写入 `subKey`）。不写 `--remote` 时，要在被记入的仓库目录里执行，上报使用这个仓库的全部远端。`--remote` 可重复，写出之后上报只带这些地址，这时可以在别的目录执行。CodeFree Space 的远端按桌面客户端规则去掉 HTTP(S) 用户名和查询参数，VS Code 插件去掉 HTTP(S) 端口但保留用户名，codefree-o 保留原始远端。`time` 统一按研发云平台时区 `Asia/Shanghai` 格式化，避免 WSL 时区与 Windows 客户端不同导致记录落到前一天。生成代码采纳行数为 0 时不上报，也不登录。插件可以写 `--plugin-version` 和 `--editor-version`。CodeFree Space 可以写 `--space-version`。需要身份时，先用 `codefree2api login` 留下的身份，再看该客户端已经写下的登录，都没有才打开登录页。命令不设置 `SRDCLOUD_*`；codefree-o 这一路在环境里已经有完整的这一组变量时，使用那一份登录。词表和取舍见 [GLOSSARY.md](GLOSSARY.md) 与 [docs/adr/](docs/adr/)。
 
 ## 开发
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -74,4 +75,63 @@ func remoteURLs(ctx context.Context, dir string) ([]string, error) {
 		return nil, errNoRemote
 	}
 	return urls, nil
+}
+
+// spaceGitURL follows the CodeFree Space extension's getGitRemoteUrls:
+// HTTP(S) credentials, query and fragment are removed, and an SSH user is kept.
+func spaceGitURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if !strings.Contains(raw, "://") {
+		return raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	if strings.EqualFold(u.Scheme, "ssh") {
+		if u.User != nil {
+			u.User = url.User(u.User.Username())
+		}
+	} else {
+		u.User = nil
+	}
+	u.RawQuery = ""
+	u.Fragment = ""
+	return u.String()
+}
+
+// pluginGitURL follows the VS Code plugin's getGitRemoteUrls: trim the value
+// and remove the port from HTTP(S) URLs. The plugin keeps HTTP userinfo.
+func pluginGitURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (!strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https")) || u.Port() == "" {
+		return raw
+	}
+	host := u.Hostname()
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	u.Host = host
+	return u.String()
+}
+
+func normalizeRemotes(urls []string, normalize func(string) string) []string {
+	seen := make(map[string]struct{}, len(urls))
+	out := make([]string, 0, len(urls))
+	for _, raw := range urls {
+		value := normalize(raw)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	if len(out) == 0 {
+		return urls
+	}
+	return out
 }

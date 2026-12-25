@@ -42,6 +42,10 @@ type Options struct {
 	Open    func(string) error
 	BaseURL string
 	Editor  func(context.Context) (string, error)
+	// ExtensionDirs overrides the VS Code extension folders used to find the
+	// installed plugin. A nil slice scans the default locations; an empty
+	// non-nil slice skips that lookup.
+	ExtensionDirs []string
 }
 
 type lineArgs struct {

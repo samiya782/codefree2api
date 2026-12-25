@@ -356,6 +356,46 @@ func TestSpaceZeroSkipsNetwork(t *testing.T) {
 	}
 }
 
+func TestSpaceNormalizesGitURL(t *testing.T) {
+	const raw = "https://yuzg2@example.test/repo?ref=main#frag"
+	const want = "https://example.test/repo"
+	var projectBody string
+	var records []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		switch r.URL.Path {
+		case "/api/acbackend/usermanager/v1/users/project":
+			projectBody = string(body)
+			_, _ = io.WriteString(w, `{"project":{"id":12,"name":"Demo"}}`)
+		case recordPath:
+			if r.Header.Get("gitUrls") != want {
+				t.Fatalf("gitUrls header %q", r.Header.Get("gitUrls"))
+			}
+			dec := json.NewDecoder(strings.NewReader(string(body)))
+			dec.UseNumber()
+			var rec map[string]any
+			if err := dec.Decode(&rec); err != nil {
+				t.Fatal(err)
+			}
+			records = append(records, rec)
+			_, _ = io.WriteString(w, `{"optResult":0}`)
+		default:
+			t.Fatal("path")
+		}
+	}))
+	defer srv.Close()
+
+	opt, out := pluginOpt(t, srv)
+	err := Run(context.Background(), []string{"space", "--space-version", "9.9.9", "--remote", raw, "8", "3"}, opt)
+	if err != nil || out.Len() == 0 {
+		t.Fatal(err)
+	}
+	if strings.Contains(projectBody, "yuzg2@") || !strings.Contains(projectBody, want) {
+		t.Fatalf("project %s", projectBody)
+	}
+	assertSpaceRecords(t, records, "codefree-ide", "ide_agent", "Craft", "9.9.9", 12, "Demo", want)
+}
+
 func assertSpaceRecords(t *testing.T, records []map[string]any, app, service, subKey, version string, projectID int64, projectName, remote string) {
 	t.Helper()
 	keys := []string{

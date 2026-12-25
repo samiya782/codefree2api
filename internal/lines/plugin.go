@@ -24,6 +24,7 @@ func runPlugin(ctx context.Context, parsed lineArgs, opt Options) error {
 	if err != nil {
 		return err
 	}
+	urls = normalizeRemotes(urls, pluginGitURL)
 	editor, err := editorVersion(ctx, opt, parsed.editorVersion)
 	if err != nil {
 		return err
@@ -35,6 +36,9 @@ func runPlugin(ctx context.Context, parsed lineArgs, opt Options) error {
 	}
 	caller := callerFor(opt, app, sess)
 	pluginVersion := parsed.pluginVersion
+	if pluginVersion == "" {
+		pluginVersion = installedPluginVersion(opt.ExtensionDirs)
+	}
 	if pluginVersion == "" {
 		pluginVersion, err = lookupPluginVersion(ctx, caller)
 		if err != nil {
@@ -119,7 +123,7 @@ type pluginActivity struct {
 }
 
 func formatPluginTime(t time.Time) string {
-	t = t.In(time.Local)
+	t = t.In(activityZone)
 	return fmt.Sprintf("%04d-%d-%d %02d:%d:%d.%03d", t.Year(), int(t.Month()), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond()/1e6)
 }
 
